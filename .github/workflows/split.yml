@@ -73,6 +73,23 @@ jobs:
           - kit: laravel-svelte
             lang: php
             run: composer ci:check
+          - kit: laravel-rust
+            lang: rust
+            run: npm run types:check && npm run check && cargo fmt --check && cargo clippy --all-targets -- -D warnings && DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel cargo test
+    # Laravel Rust's tests boot the app against Postgres. An empty image starts no service.
+    services:
+      postgres:
+        image: ${{ matrix.lang == 'rust' && 'postgres:18-alpine' || '' }}
+        env:
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: laravel
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     defaults:
       run:
         working-directory: ${{ matrix.kit }}
@@ -133,6 +150,26 @@ jobs:
           composer install --no-interaction --no-progress
           cp .env.example .env
           php artisan key:generate
+          npm ci
+          npm run build
+
+      # tooling/sync-laravel clones laravel/rust and runs Cargo, and the kit builds like the PHP kits.
+      - if: matrix.lang == 'rust'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - if: matrix.lang == 'rust'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ${{ matrix.kit }}/package-lock.json
+      - if: matrix.lang == 'rust'
+        name: Check generated files
+        working-directory: .
+        run: tooling/sync-laravel --check ${{ matrix.kit }}
+      - if: matrix.lang == 'rust'
+        run: |
           npm ci
           npm run build
 

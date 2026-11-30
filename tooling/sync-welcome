@@ -3,7 +3,8 @@
 Renders tooling/welcome/welcome.html into every kit's welcome screen.
 
 The source is written with Tailwind classes. Kits with a Tailwind build
-(Next.js, Nuxt, Astro, Rails) get the markup inside their own layout. Kits
+(Next.js, Nuxt, Astro, Rails, Laravel Rust) get the markup inside their
+own layout or page. Kits
 without a frontend build on Cloud (Django, FastAPI, Go, Express) get a full
 HTML page that loads Tailwind's browser build from a CDN. Each kit's framework
 name and a template expression for its running version are filled in. Edit the
@@ -55,6 +56,12 @@ KITS = {
         "target": "welcome.html",
         "framework": "Go",
         "version": "{{.Version}}",
+    },
+    "laravel-rust": {
+        "format": "tailwind-inertia-react",
+        "target": "resources/js/pages/Welcome.tsx",
+        "framework": "Laravel Rust",
+        "version": "{laravelVersion}",
     },
     "nextjs": {
         "format": "tailwind-next",
@@ -181,6 +188,23 @@ def render(kit: dict, source: str) -> dict[str, str]:
                 "};\n\n"
                 "export default function Home() {\n"
                 "    const { version } = next;\n\n"
+                "    return (\n"
+                f"{indent(jsx(markup), 8)}\n"
+                "    );\n"
+                "}\n"
+            )
+        }
+
+    if kit["format"] == "tailwind-inertia-react":
+        return {
+            kit["target"]: (
+                f"// {NOTICE}\n"
+                "interface Props {\n"
+                "    laravelVersion: string;\n"
+                "}\n\n"
+                "export default function Welcome({ laravelVersion }: Props) {\n"
+                # The kit's `vp check` formats its pages, and this script owns the markup's layout.
+                "    // prettier-ignore\n"
                 "    return (\n"
                 f"{indent(jsx(markup), 8)}\n"
                 "    );\n"
