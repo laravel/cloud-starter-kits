@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 #
-# Generates the Laravel kits from their upstream Composer packages, the way Laravel Cloud's
-# first deploy creates a new app with `composer create-project`. Never edit those folders by hand.
+# Generates the Laravel kits from their upstream sources, the way a new app is created: the PHP
+# kits from their Composer packages with `composer create-project`, and the Rust kit from its
+# starter app with `laravel new --rust` (laravel/cli). Never edit those folders by hand.
 #
-# For each kit this downloads the package at one commit and runs what `composer create-project`
+# For each PHP kit this downloads the package at one commit and runs what `composer create-project`
 # runs: the post-root-package-install script, a Composer update (whose post-update-cmd runs the
 # starter kits' feature installer), and the post-create-project-cmd scripts (Livewire's adds the
-# ⚡ prefix to its components). It then deletes the files Cloud never committed (.env,
-# database/database.sqlite, .github), runs `npm install` and `npm run build`, and keeps the
-# files the kit's own .gitignore lets Git commit, including composer.lock and package-lock.json.
+# ⚡ prefix to its components).
+#
+# For the Rust kit this clones the starter app at one commit and does what `laravel new app --rust`
+# does: it renames the Cargo package to `app` and lets Cargo update Cargo.lock to match. The
+# starter app already depends on the framework from crates.io, so the CLI's framework checkouts
+# don't apply. Its repositories are private until launch, so Git needs credentials that can read them.
+#
+# For every kit it then deletes the files Cloud never committed (.env, database/database.sqlite,
+# .github), runs `npm install` and `npm run build`, and keeps the files the kit's own .gitignore
+# lets Git commit, including the lockfiles. A kit's welcome page, when it has one, belongs to
+# tooling/sync-welcome, so this script leaves it alone.
 #
 #   tooling/sync-laravel                  Update every kit to the latest upstream version
 #   tooling/sync-laravel laravel-react    Update one kit
@@ -22,7 +31,7 @@
 # lockfiles, and compares every other file. It doesn't compare the lockfiles: they are its input,
 # not its output.
 #
-# Needs PHP, Composer, Node.js, curl, and jq.
+# Needs Node.js, curl, and jq, plus PHP and Composer for the PHP kits, and Git and Cargo for the Rust kit.
 
 set -euo pipefail
 
@@ -30,14 +39,17 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 sources="$root/tooling/laravel-sources.json"
 php_version=8.3
 
-# Each kit's folder, package, and the version it tracks. "stable" tracks the latest tag, like
-# `laravel new`. The starter kits haven't been tagged since v1.0 (Svelte never), so they track
-# main, like `laravel new --react`.
-kits="laravel laravel/laravel stable
-laravel-react laravel/react-starter-kit dev-main
-laravel-vue laravel/vue-starter-kit dev-main
-laravel-livewire laravel/livewire-starter-kit dev-main
-laravel-svelte laravel/svelte-starter-kit dev-main"
+# Each kit's folder, language, source, the version it tracks, and the welcome page that
+# tooling/sync-welcome owns, if any. For PHP, the source is a Composer package and "stable"
+# tracks the latest tag, like `laravel new`. The starter kits haven't been tagged since v1.0
+# (Svelte never), so they track main, like `laravel new --react`. For Rust, the source is the
+# GitHub repository and branch that `laravel new --rust` clones.
+kits="laravel php laravel/laravel stable
+laravel-react php laravel/react-starter-kit dev-main
+laravel-vue php laravel/vue-starter-kit dev-main
+laravel-livewire php laravel/livewire-starter-kit dev-main
+laravel-svelte php laravel/svelte-starter-kit dev-main
+laravel-rust rust laravel/rust 0.x resources/js/pages/Welcome.tsx"
 
 check=false
 selected=" "
@@ -52,7 +64,15 @@ for arg in "$@"; do
     fi
 done
 
-if ! $check; then
+# Whether any selected kit is a PHP kit.
+php_selected=false
+while read -r name language _; do
+    if [[ "$language" == "php" && ("$selected" == " " || "$selected" == *" $name "*) ]]; then
+        php_selected=true
+    fi
+done <<< "$kits"
+
+if $php_selected && ! $check; then
     php="$(php -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;')"
     if [[ "$php" != "$php_version" ]]; then
         echo "Run tooling/sync-laravel with PHP $php_version, the kits' minimum version, not $php." >&2
@@ -103,7 +123,7 @@ differences() {
 
 stale=0
 
-while read -r name package version <&3; do
+while read -r name language package version welcome <&3; do
     [[ "$selected" == " " || "$selected" == *" $name "* ]] || continue
     folder="$root/$name"
     # npm names the app in package-lock.json after this directory.
@@ -116,18 +136,27 @@ while read -r name package version <&3; do
             stale=1
             continue
         fi
-    else
+    elif [[ "$language" == "php" ]]; then
         release="$(latest "$package" "$version")"
+    else
+        release="$version $(git ls-remote "https://github.com/$package" "refs/heads/$version" | cut -f 1)"
     fi
     read -r release_version reference <<< "$release"
 
     echo "Generating $name from $package $release_version (${reference:0:7})"
     mkdir -p "$app"
-    curl -fsSL "https://codeload.github.com/$package/tar.gz/$reference" | tar -xzf - -C "$app" --strip-components=1
+    if [[ "$language" == "php" ]]; then
+        curl -fsSL "https://codeload.github.com/$package/tar.gz/$reference" | tar -xzf - -C "$app" --strip-components=1
+    else
+        git -C "$app" init --quiet
+        git -C "$app" fetch --quiet --depth 1 "https://github.com/$package" "$reference"
+        git -C "$app" checkout --quiet FETCH_HEAD
+        rm -rf "$app/.git"
+    fi
 
     lock=""
     if $check; then
-        for file in composer.lock package-lock.json; do
+        for file in composer.lock Cargo.lock package-lock.json; do
             if [[ -f "$folder/$file" ]]; then
                 cp "$folder/$file" "$app/$file"
             fi
@@ -141,17 +170,24 @@ while read -r name package version <&3; do
 
     (
         cd "$app"
-        composer run-script post-root-package-install
-        composer update --prefer-dist --no-progress $lock
-        composer run-script post-create-project-cmd
+        if [[ "$language" == "php" ]]; then
+            composer run-script post-root-package-install
+            composer update --prefer-dist --no-progress $lock
+            composer run-script post-create-project-cmd
+        else
+            # `laravel new app --rust` names the package after the app, and Cargo renames it in Cargo.lock.
+            perl -pi -e 's/^name = .*$/name = "app"/ && ($done = 1) unless $done' Cargo.toml
+            cargo metadata --format-version 1 > /dev/null
+        fi
         rm -rf .env database/database.sqlite .github
         npm install --no-audit --no-fund
         npm run build
         git init --quiet
     ) < /dev/null
 
-    committed "$app" > "$app.generated"
-    committed "$folder" > "$app.current"
+    # tooling/sync-welcome owns the welcome page.
+    committed "$app" | grep -vxF -- "${welcome:-/}" > "$app.generated" || true
+    committed "$folder" | grep -vxF -- "${welcome:-/}" > "$app.current" || true
     differences "$app" "$app.generated" "$folder" "$app.current" > "$app.differences"
 
     if $check; then
