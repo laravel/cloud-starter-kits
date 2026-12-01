@@ -12,7 +12,7 @@
 # For the Rust kit this clones the starter app at one commit and does what `laravel new app --rust`
 # does: it renames the Cargo package to `app` and lets Cargo update Cargo.lock to match. The
 # starter app already depends on the framework from crates.io, so the CLI's framework checkouts
-# don't apply. Its repositories are private until launch, so Git needs credentials that can read them.
+# don't apply.
 #
 # For every kit it then deletes the files Cloud never committed (.env, database/database.sqlite,
 # .github), runs `npm install` and `npm run build`, and keeps the files the kit's own .gitignore
