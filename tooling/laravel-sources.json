@@ -13,7 +13,7 @@
     },
     "laravel-rust": {
         "version": "0.x",
-        "reference": "871ac4b278b046a38567b8a8a7535504bcc657b9"
+        "reference": "af5a71e6cc376e17101377af2498388d3012c1b6"
     },
     "laravel-svelte": {
         "version": "dev-main",
