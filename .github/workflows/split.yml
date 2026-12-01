@@ -164,9 +164,7 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: ${{ matrix.kit }}/package-lock.json
-      # Disabled while laravel/rust is private: the check clones it, and CI can't read it.
-      # Restore `if: matrix.lang == 'rust'` once the repository is public.
-      - if: false
+      - if: matrix.lang == 'rust'
         name: Check generated files
         working-directory: .
         run: tooling/sync-laravel --check ${{ matrix.kit }}
