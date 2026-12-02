@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 #
 # Generates the Laravel kits from their upstream sources, the way a new app is created: the PHP
-# kits from their Composer packages with `composer create-project`, and the Rust kit from its
-# starter app with `laravel new --rust` (laravel/cli). Never edit those folders by hand.
+# kits from their Composer packages with `composer create-project`, and the Rust and Go kits from
+# their starter apps with `laravel new --rust` and `laravel new --go` (laravel/cli). Never edit
+# those folders by hand.
 #
 # For each PHP kit this downloads the package at one commit and runs what `composer create-project`
 # runs: the post-root-package-install script, a Composer update (whose post-update-cmd runs the
@@ -13,6 +14,11 @@
 # does: it renames the Cargo package to `app` and lets Cargo update Cargo.lock to match. The
 # starter app already depends on the framework from crates.io, so the CLI's framework checkouts
 # don't apply.
+#
+# For the Go kit this clones the starter app at one commit. `laravel new app --go` points go.mod's
+# `replace go.laravel.com` at a local framework checkout, which a kit can't depend on, so the script
+# drops the replace and pins go.laravel.com to the framework's 0.x branch with `go get`. --check
+# reuses the framework version in the kit's go.mod.
 #
 # For every kit it then deletes the files Cloud never committed (.env, database/database.sqlite,
 # .github), runs `npm install` and `npm run build`, and keeps the files the kit's own .gitignore
@@ -31,7 +37,8 @@
 # lockfiles, and compares every other file. It doesn't compare the lockfiles: they are its input,
 # not its output.
 #
-# Needs Node.js, curl, and jq, plus PHP and Composer for the PHP kits, and Git and Cargo for the Rust kit.
+# Needs Node.js, curl, and jq, plus PHP and Composer for the PHP kits, Git and Cargo for the Rust kit,
+# and Git and Go for the Go kit.
 
 set -euo pipefail
 
@@ -43,13 +50,14 @@ php_version=8.3
 # tooling/sync-welcome owns, if any. For PHP, the source is a Composer package and "stable"
 # tracks the latest tag, like `laravel new`. The starter kits haven't been tagged since v1.0
 # (Svelte never), so they track main, like `laravel new --react`. For Rust, the source is the
-# GitHub repository and branch that `laravel new --rust` clones.
+# GitHub repository and branch that `laravel new --rust` clones, and likewise for Go.
 kits="laravel php laravel/laravel stable
 laravel-react php laravel/react-starter-kit dev-main
 laravel-vue php laravel/vue-starter-kit dev-main
 laravel-livewire php laravel/livewire-starter-kit dev-main
 laravel-svelte php laravel/svelte-starter-kit dev-main
-laravel-rust rust laravel/rust 0.x resources/js/pages/Welcome.tsx"
+laravel-rust rust laravel/rust 0.x resources/js/pages/Welcome.tsx
+laravel-go go laravel/go 0.x resources/js/pages/Welcome.tsx"
 
 check=false
 selected=" "
@@ -154,9 +162,15 @@ while read -r name language package version welcome <&3; do
         rm -rf "$app/.git"
     fi
 
+    # The Go framework version to pin: the branch's head, or the kit's current pin when checking.
+    framework="0.x"
+    if [[ "$language" == "go" ]] && $check; then
+        framework="$(cd "$folder" && go mod edit -json | jq -r '.Require[] | select(.Path == "go.laravel.com") | .Version')"
+    fi
+
     lock=""
     if $check; then
-        for file in composer.lock Cargo.lock package-lock.json; do
+        for file in composer.lock Cargo.lock go.sum package-lock.json; do
             if [[ -f "$folder/$file" ]]; then
                 cp "$folder/$file" "$app/$file"
             fi
@@ -174,6 +188,10 @@ while read -r name language package version welcome <&3; do
             composer run-script post-root-package-install
             composer update --prefer-dist --no-progress $lock
             composer run-script post-create-project-cmd
+        elif [[ "$language" == "go" ]]; then
+            go mod edit -dropreplace=go.laravel.com -droprequire=go.laravel.com
+            go get "go.laravel.com@$framework"
+            go mod tidy
         else
             # `laravel new app --rust` names the package after the app, and Cargo renames it in Cargo.lock.
             perl -pi -e 's/^name = .*$/name = "app"/ && ($done = 1) unless $done' Cargo.toml

@@ -3,6 +3,10 @@
         "version": "v13.11.0",
         "reference": "06d016a364a37430eec9cbc52209adce3d7667ce"
     },
+    "laravel-go": {
+        "version": "0.x",
+        "reference": "1810b091ebfab8a12931ba76a30d1e18017296e9"
+    },
     "laravel-livewire": {
         "version": "dev-main",
         "reference": "b5cff47d1430738194bf0ff4de154efae6a02262"
