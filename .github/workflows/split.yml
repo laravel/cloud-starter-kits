@@ -73,13 +73,19 @@ jobs:
           - kit: laravel-svelte
             lang: php
             run: composer ci:check
+          # `cli` kits are generated from a `laravel new` starter app: Node.js, Postgres, and the generated-files check.
           - kit: laravel-rust
             lang: rust
+            cli: true
             run: npm run types:check && npm run check && cargo fmt --check && cargo clippy --all-targets -- -D warnings && DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel cargo test
-    # Laravel Rust's tests boot the app against Postgres. An empty image starts no service.
+          - kit: laravel-go
+            lang: go
+            cli: true
+            run: npm run types:check && npm run check && go vet ./... && test -z "$(gofmt -l $(git ls-files '*.go'))" && DATABASE_URL=postgres://postgres:password@127.0.0.1:5432/laravel go test ./...
+    # The cli kits' tests boot the app against Postgres. An empty image starts no service.
     services:
       postgres:
-        image: ${{ matrix.lang == 'rust' && 'postgres:18-alpine' || '' }}
+        image: ${{ matrix.cli && 'postgres:18-alpine' || '' }}
         env:
           POSTGRES_PASSWORD: password
           POSTGRES_DB: laravel
@@ -153,22 +159,22 @@ jobs:
           npm ci
           npm run build
 
-      # tooling/sync-laravel clones laravel/rust and runs Cargo, and the kit builds like the PHP kits.
+      # tooling/sync-laravel clones the starter app and runs Cargo or Go, and the kit builds like the PHP kits.
       - if: matrix.lang == 'rust'
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
-      - if: matrix.lang == 'rust'
+      - if: matrix.cli
         uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: ${{ matrix.kit }}/package-lock.json
-      - if: matrix.lang == 'rust'
+      - if: matrix.cli
         name: Check generated files
         working-directory: .
         run: tooling/sync-laravel --check ${{ matrix.kit }}
-      - if: matrix.lang == 'rust'
+      - if: matrix.cli
         run: |
           npm ci
           npm run build

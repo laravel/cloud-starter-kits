@@ -3,7 +3,7 @@
 Renders tooling/welcome/welcome.html into every kit's welcome screen.
 
 The source is written with Tailwind classes. Kits with a Tailwind build
-(Next.js, Nuxt, Astro, Rails, Laravel Rust) get the markup inside their
+(Next.js, Nuxt, Astro, Rails, Laravel Rust, Laravel Go) get the markup inside their
 own layout or page. Kits
 without a frontend build on Cloud (Django, FastAPI, Go, Express) get a full
 HTML page that loads Tailwind's browser build from a CDN. Each kit's framework
@@ -56,6 +56,12 @@ KITS = {
         "target": "welcome.html",
         "framework": "Go",
         "version": "{{.Version}}",
+    },
+    "laravel-go": {
+        "format": "tailwind-inertia-react",
+        "target": "resources/js/pages/Welcome.tsx",
+        "framework": "Laravel Go",
+        "version": "{laravelVersion}",
     },
     "laravel-rust": {
         "format": "tailwind-inertia-react",
