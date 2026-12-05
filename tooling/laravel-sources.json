@@ -5,7 +5,7 @@
     },
     "laravel-go": {
         "version": "0.x",
-        "reference": "1810b091ebfab8a12931ba76a30d1e18017296e9"
+        "reference": "6dd8bd22b9d335e55b190aa16f3271e73c97cd25"
     },
     "laravel-livewire": {
         "version": "dev-main",
