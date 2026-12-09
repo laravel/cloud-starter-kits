@@ -21,7 +21,7 @@
     },
     "laravel-svelte": {
         "version": "dev-main",
-        "reference": "6fab118cea06ffcc24d8a6fcd1c666f69b148a99"
+        "reference": "b0b4b0dd09da4c4a4be46f42c55fa2eaab878c47"
     },
     "laravel-vue": {
         "version": "dev-main",
