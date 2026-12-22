@@ -13,7 +13,7 @@
     },
     "laravel-react": {
         "version": "dev-main",
-        "reference": "528c23be248f19a316048a1f8fbe3f74d6c73807"
+        "reference": "17183d0747e9be6c065876ee0549613481b0a98e"
     },
     "laravel-rust": {
         "version": "0.x",
