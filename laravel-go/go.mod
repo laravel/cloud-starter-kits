@@ -4,13 +4,12 @@ go 1.27
 
 ignore ./node_modules
 
-require go.laravel.com v0.5.1-0.20261223200626-99b8eebb9da8
+require go.laravel.com v0.5.1-0.20261225023355-4af18b3ecc5b
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
-	github.com/gertd/go-pluralize v0.2.1 // indirect
 	github.com/go-logr/logr v1.4.4 // indirect
 	github.com/go-logr/stdr v1.2.2 // indirect
 	github.com/google/go-cmp v0.7.0 // indirect
