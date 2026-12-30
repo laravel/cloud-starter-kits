@@ -4,7 +4,7 @@ go 1.27
 
 ignore ./node_modules
 
-require go.laravel.com v0.7.1-0.20261227160338-321e1f7cf8a5
+require go.laravel.com v0.7.1-0.20261229214450-b0087e49d875
 
 require (
 	github.com/cenkalti/backoff/v5 v5.0.3 // indirect
