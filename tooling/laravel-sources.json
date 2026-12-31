@@ -9,7 +9,7 @@
     },
     "laravel-livewire": {
         "version": "dev-main",
-        "reference": "4f798b4d1826595ca89f6a882505a0fed0093beb"
+        "reference": "223d03f55b2583694c069a38ca0d19bb44c36223"
     },
     "laravel-react": {
         "version": "dev-main",
