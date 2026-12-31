@@ -95,8 +95,10 @@
                 <Button
                     type="submit"
                     disabled={processing}
-                    data-test="update-profile-button">Save</Button
+                    data-test="update-profile-button"
                 >
+                    Save
+                </Button>
             </div>
         {/snippet}
     </Form>
